@@ -5,6 +5,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import {
+  startupAttempt,
   classifyLoadFailure,
   createIncidentId,
   isElectronNavigationAbort,
@@ -182,4 +183,17 @@ test('retry script renders the incident from navigation and clears stale details
   window.__setDesktopRetryError({});
   assert.equal(detail.textContent, '');
   assert.equal(detail.hidden, true);
+});
+
+test('cold start retries once, preserves live documents and allows a manual restart', () => {
+  const initial = startupAttempt(true, false);
+  const second = startupAttempt(true, true);
+  assert.equal(initial.timeoutMs, 18_000);
+  assert.equal(second.timeoutMs, 45_000);
+  for (const url of ['', 'about:blank', 'file:///app/retry.html?code=NET_TIMEOUT']) {
+    assert.ok(initial.shouldRetry(url));
+    assert.ok(!second.shouldRetry(url));
+    assert.ok(!startupAttempt(false, false).shouldRetry(url));
+  }
+  assert.ok(!initial.shouldRetry('https://open-design.ai/studio/agent'));
 });

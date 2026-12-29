@@ -2,6 +2,10 @@
 
 <p align="center"><strong>The open-source Claude Motion &amp; CapCut alternative</strong></p>
 
+> [!TIP]
+> **☁️ No Node.js, FFmpeg, or API keys needed — use [OpenMotion on OpenDesign Cloud](https://open-design.ai/studio/motion?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=openmotion_top_en) directly in your browser.**
+> Remix reference videos, apply your brand kit, and export ready-to-post MP4s in minutes. **[Launch Motion Studio →](https://open-design.ai/studio/motion?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=openmotion_top_en)**
+
 <p align="center">
   <picture>
     <source type="image/webp" srcset="docs/readme/capcut-claude-motion-cover.webp">
@@ -21,7 +25,7 @@
   <a href="https://open-design.ai/motion/"><img src="docs/readme/badges/website.svg" alt="OpenMotion website" /></a>
   <a href="https://go.open-design.ai/?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=openmotion&amp;utm_content=readme_en"><img src="docs/readme/badges/opendesign-go.svg" alt="OpenDesign Go model subscriptions" /></a>
   <a href="https://discord.com/invite/M7NnHS9gNa"><img src="docs/readme/badges/discord.svg" alt="Join the OpenMotion Discord" /></a>
-  <a href="https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=b6cs46dc-acb2-48ed-941d-c45642ead841"><img src="docs/readme/badges/feishu.svg" alt="Join the OpenMotion Feishu group" /></a>
+  <a href="https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=693u7bdb-f9f2-42b3-8622-03c0ce94e9c2"><img src="docs/readme/badges/feishu.svg" alt="Join the OpenMotion Feishu group" /></a>
   <a href="https://x.com/OpenDesignHQ"><img src="docs/readme/badges/x-opendesignhq.svg" alt="OpenDesign on X (@OpenDesignHQ)" /></a>
   <a href="https://x.com/OpenDesignDevs"><img src="docs/readme/badges/x-opendesigndevs.svg" alt="OpenDesign Developers on X (@OpenDesignDevs)" /></a>
   <a href="https://www.youtube.com/channel/UChtshixMhvtgBWzoD9R_Qfg"><img src="docs/readme/badges/youtube.svg" alt="OpenDesign on YouTube" /></a>
@@ -48,9 +52,9 @@ OpenMotion is a **full-stack agentic video** studio and an **open-source alterna
 
 ### ☁️ Start Instantly in OpenDesign Cloud (Recommended)
 
-No local Node.js, FFmpeg, or API key setup required — open **[OpenDesign Cloud](https://apps.open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=openmotion&utm_content=readme_en)** to run the hosted **Super Agent** (Motion, Game, Design, Image, Video & Audio) straight in your browser.
+No local Node.js, FFmpeg, or API key setup required — open **[OpenDesign Cloud](https://open-design.ai/studio/motion?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=openmotion_cloud_en)** to run the hosted **Super Agent** (Motion, Game, Design, Image, Video & Audio) straight in your browser.
 
-**[Launch OpenDesign Cloud →](https://apps.open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=openmotion&utm_content=readme_en)**
+**[Launch OpenDesign Cloud →](https://open-design.ai/studio/motion?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=openmotion_cloud_en)**
 
 ---
 
@@ -781,7 +785,7 @@ Share a remake, a reusable template or a Motion.md that captures the rhythm of a
 
 This repository was renamed from `nexu-io/html-anything` to [`nexu-io/openmotion`](https://github.com/nexu-io/openmotion).
 
-[OpenMotion website](https://open-design.ai/motion/) · [OpenDesign Go](https://go.open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=openmotion&utm_content=readme_en) · [Discord](https://discord.com/invite/M7NnHS9gNa) · [Feishu](https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=b6cs46dc-acb2-48ed-941d-c45642ead841) · [X @OpenDesignDevs](https://x.com/OpenDesignDevs) · [X @OpenDesignHQ](https://x.com/OpenDesignHQ) · [YouTube](https://www.youtube.com/channel/UChtshixMhvtgBWzoD9R_Qfg)
+[OpenMotion website](https://open-design.ai/motion/) · [OpenDesign Go](https://go.open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=openmotion&utm_content=readme_en) · [Discord](https://discord.com/invite/M7NnHS9gNa) · [Feishu](https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=693u7bdb-f9f2-42b3-8622-03c0ce94e9c2) · [X @OpenDesignDevs](https://x.com/OpenDesignDevs) · [X @OpenDesignHQ](https://x.com/OpenDesignHQ) · [YouTube](https://www.youtube.com/channel/UChtshixMhvtgBWzoD9R_Qfg)
 
 [**Star OpenMotion on GitHub**](https://github.com/nexu-io/openmotion)
 

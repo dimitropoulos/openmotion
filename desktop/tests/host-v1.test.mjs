@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -16,10 +16,18 @@ import {
 } from '../../packages/signed-config/index.ts';
 import { buildDesktop } from '../scripts/build.mjs';
 
-test('desktop host v1 survives bundling, IPC authorization and shutdown', async () => {
+test('desktop host v1 survives bundling, IPC authorization and shutdown', async t => {
   await buildDesktop();
   const smoke = fileURLToPath(new URL('../scripts/smoke-packaged.mjs', import.meta.url));
   execFileSync(process.execPath, [smoke], { stdio: 'inherit' });
+
+  // Exercise the same bundles with packaged test-channel metadata in isolation.
+  const root = mkdtempSync(path.join(tmpdir(), 'host-test-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const manifest = JSON.parse(readFileSync(new URL('../package.json', import.meta.url)));
+  writeFileSync(path.join(root, 'package.json'), JSON.stringify({ ...manifest, openmotionChannel: 'test' }));
+  cpSync(new URL('../dist/', import.meta.url), path.join(root, 'dist'), { recursive: true });
+  execFileSync(process.execPath, [smoke, root], { stdio: 'inherit' });
 });
 
 test('host queries do not replay state and only a newly applied config emits updated', async t => {
@@ -70,7 +78,7 @@ test('host queries do not replay state and only a newly applied config emits upd
   const registry = new CapabilityRegistry({ sinks: [message => events.push(message)] });
   const authHandoff = new DesktopAuthHandoffManager({ studioOrigin: 'https://studio.invalid' });
   const updater = new DesktopUpdaterController({
-    currentVersion: '0.2.1',
+    currentVersion: '0.2.2',
     isPackaged: true,
     loadAutoUpdater: async () => ({ setFeedURL() {}, on() {}, async checkForUpdates() {} }),
   });

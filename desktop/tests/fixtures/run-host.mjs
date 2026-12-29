@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { runInNewContext } from 'node:vm';
-import { app, dialog, handlers, main, Menu, nativeTheme, powerSaveBlocker, renderer } from './electron.mjs';
+import { app, dialog, handlers, initialNavigation, main, Menu, nativeTheme, powerSaveBlocker, renderer } from './electron.mjs';
 
 const root = app.getAppPath();
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'));
@@ -18,8 +18,10 @@ registerHooks({
 });
 process.on('unhandledRejection', error => { console.error(error); process.exit(1); });
 process.on('uncaughtException', error => { console.error(error); process.exit(1); });
-await import(pathToFileURL(path.join(root, readJson(path.join(root, 'package.json')).main)));
-// Drain ready callbacks and the first deferred menu setup before driving IPC.
+const manifest = readJson(path.join(root, 'package.json'));
+await import(pathToFileURL(path.join(root, manifest.main)));
+// Wait for the actual navigation commit, then drain deferred menu setup.
+await initialNavigation.promise;
 await new Promise(resolve => setImmediate(resolve));
 main.emit('ready-to-show');
 const sender = main.webContents;
@@ -31,6 +33,9 @@ assert.equal(webPreferences.contextIsolation, true);
 assert.equal(webPreferences.nodeIntegration, false);
 const preload = readFileSync(webPreferences.preload, 'utf8');
 const studio = sender.getURL();
+const stable = (manifest.openmotionChannel ?? 'stable') === 'stable';
+assert.deepEqual(webPreferences.additionalArguments, stable ? ['--om-cloud-shell'] : []);
+if (stable) assert.equal(studio, 'https://open-design.ai/studio/');
 let caller = event;
 renderer.invoke = async (channel, payload) => handlers.get(channel)(caller, payload);
 
@@ -41,7 +46,8 @@ function expose(url, top = true) {
   const globals = {};
   const contextBridge = { exposeInMainWorld(name, value) { globals[name] = value; } };
   runInNewContext(preload, {
-    window,
+    window, URL,
+    process: { argv: webPreferences.additionalArguments },
     require(name) {
       assert.equal(name, 'electron');
       return { contextBridge, ipcRenderer: renderer };
@@ -80,14 +86,15 @@ assert.equal(info.hostKind, 'desktop');
 assert.equal(info.contractVersion, '1.0.0');
 assert.equal(info.shellVersion, app.getVersion());
 assert.equal(info.isPackaged, true);
-assert.deepEqual(await host.capabilities(), baseline.capabilities);
+assert.equal(info.releaseChannel, stable ? 'stable' : 'test');
+assert.deepEqual(await host.capabilities(), stable ? baseline.stableCapabilities : baseline.capabilities);
 const sampleFor = (capability, event) => baseline.events.find(
   sample => sample.capability === capability && sample.event === event,
 ).payload;
 assert.deepEqual(await host.invoke('account', 'getLoginState'), {
   ok: true, data: baseline.queries.account.getLoginState,
 });
-assert.deepEqual(await host.invoke('updater', 'getState'), {
+if (!stable) assert.deepEqual(await host.invoke('updater', 'getState'), {
   ok: true, data: { ...baseline.queries.updater.getState, currentVersion: app.getVersion() },
 });
 main.minimize = () => { throw new Error('Synthetic native failure'); };
@@ -145,14 +152,6 @@ const link = captureWindowEvent('deepLink', () => {
 assert.equal(new Date(link.receivedAt).toISOString(), link.receivedAt);
 assert.deepEqual(link, { ...sampleFor('window', 'deepLink'), receivedAt: link.receivedAt });
 
-const changes = [];
-const stopChanges = host.subscribe('preferences', 'changed', payload => changes.push(payload));
-const changed = await host.invoke('preferences', 'set', { key: 'confirmBeforeQuit', value: true });
-stopChanges();
-assert.equal(changed.ok, true);
-assert.deepEqual(changes, [changed.data.snapshot]);
-if (process.platform === 'linux') assert.deepEqual(changes, [sampleFor('preferences', 'changed')]);
-
 // Keep a previously authorized subscription alive across navigation.
 const received = [];
 const stop = host.subscribe('window', 'visibility', payload => received.push(payload));
@@ -181,42 +180,81 @@ stop();
 main.emit('hide');
 assert.deepEqual(received, [{ visible: false }, { visible: true }]);
 
-const taskId = 'synthetic-export';
-assert.ok((await host.invoke('window', 'acquireWakeLock', { taskId })).ok);
-assert.ok((await host.invoke('window', 'setTaskProgress', { taskId, progress: 0.5 })).ok);
-const sessionFile = path.join(info.logDir, 'session-state.json');
-assert.equal(readJson(sessionFile).active, true);
-assert.equal(main.progress, 0.5);
-assert.equal(powerSaveBlocker.active.size, 1);
-assert.ok(main.overlay);
+if (stable) {
+  assert.deepEqual(Object.keys(info).sort(), [
+    'arch', 'contractVersion', 'hostKind', 'isPackaged', 'platform', 'releaseChannel', 'shellVersion',
+  ]);
+  for (const [capability, method] of [
+    ['atom.detect', 'scan'], ['updater', 'getState'], ['preferences', 'get'],
+    ['account', 'signOut'], ['window', 'acquireWakeLock'],
+  ]) {
+    const result = await host.invoke(capability, method, {});
+    assert.equal(result.ok, false);
+    assert.equal(result.error.code, 'UNSUPPORTED');
+  }
+  const outside = new URL('/studio/auth/login', studio).href;
+  assert.deepEqual(expose(outside), {});
+  await main.loadURL(outside);
+  sender.mainFrame.url = studio;
+  sender.emit('did-navigate-in-page', {}, studio, true);
+  await expectDenial('ORIGIN_DENIED');
+  await main.loadURL(studio);
+  assert.deepEqual(await host.capabilities(), baseline.stableCapabilities);
+  app.emit('before-quit', {});
+  app.emit('will-quit');
+  const session = readJson(path.join(app.getPath('userData'), 'logs', 'session-state.json'));
+  assert.equal(session.active, false);
+  assert.equal(session.endReason, 'quit');
+} else {
+  await checkLocalIntegrations();
+}
+console.log('Desktop host smoke passed', info.releaseChannel, info.shellVersion, process.platform, process.arch);
 
-// A cancelled quit must leave the active session and outstanding work intact.
-main.isVisible = () => true;
-dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false });
-let prevented = false;
-app.emit('before-quit', { preventDefault() { prevented = true; } });
-await new Promise(resolve => setImmediate(resolve));
-assert.equal(prevented, true);
-assert.equal(readJson(sessionFile).active, true);
-assert.equal(powerSaveBlocker.active.size, 1);
-assert.equal(main.progress, 0.5);
-// Settings is queued until the renderer announces readiness.
-const menuActions = [];
-const stopMenu = host.subscribe('window', 'menuAction', action => menuActions.push(action));
-const settings = Menu.template.flatMap(item => item.submenu ?? [])
-  .find(item => item.accelerator === 'CmdOrCtrl+,');
-settings.click();
-assert.deepEqual(menuActions, []);
-assert.equal((await host.invoke('window', 'rendererReady')).ok, true);
-stopMenu();
-assert.deepEqual(menuActions, [sampleFor('window', 'menuAction')]);
+async function checkLocalIntegrations() {
+  const changes = [];
+  const stopChanges = host.subscribe('preferences', 'changed', payload => changes.push(payload));
+  const changed = await host.invoke('preferences', 'set', { key: 'confirmBeforeQuit', value: true });
+  stopChanges();
+  assert.equal(changed.ok, true);
+  assert.deepEqual(changes, [changed.data.snapshot]);
+  if (process.platform === 'linux') assert.deepEqual(changes, [sampleFor('preferences', 'changed')]);
 
-main.isVisible = () => false;
-app.emit('before-quit', {});
-app.emit('will-quit');
-assert.equal(main.overlay, null);
-assert.equal(powerSaveBlocker.active.size, 0);
-assert.equal(main.progress, -1);
-assert.equal(readJson(sessionFile).active, false);
-assert.equal(readJson(sessionFile).endReason, 'quit');
-console.log('Desktop host smoke passed', info.shellVersion, process.platform, process.arch);
+  const taskId = 'synthetic-export';
+  assert.ok((await host.invoke('window', 'acquireWakeLock', { taskId })).ok);
+  assert.ok((await host.invoke('window', 'setTaskProgress', { taskId, progress: 0.5 })).ok);
+  const sessionFile = path.join(info.logDir, 'session-state.json');
+  assert.equal(readJson(sessionFile).active, true);
+  assert.equal(main.progress, 0.5);
+  assert.equal(powerSaveBlocker.active.size, 1);
+  assert.ok(main.overlay);
+
+  // A cancelled quit must leave the active session and outstanding work intact.
+  main.isVisible = () => true;
+  dialog.showMessageBox = async () => ({ response: 0, checkboxChecked: false });
+  let prevented = false;
+  app.emit('before-quit', { preventDefault() { prevented = true; } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(prevented, true);
+  assert.equal(readJson(sessionFile).active, true);
+  assert.equal(powerSaveBlocker.active.size, 1);
+  assert.equal(main.progress, 0.5);
+  // Settings is queued until the renderer announces readiness.
+  const menuActions = [];
+  const stopMenu = host.subscribe('window', 'menuAction', action => menuActions.push(action));
+  const settings = Menu.template.flatMap(item => item.submenu ?? [])
+    .find(item => item.accelerator === 'CmdOrCtrl+,');
+  settings.click();
+  assert.deepEqual(menuActions, []);
+  assert.equal((await host.invoke('window', 'rendererReady')).ok, true);
+  stopMenu();
+  assert.deepEqual(menuActions, [sampleFor('window', 'menuAction')]);
+
+  main.isVisible = () => false;
+  app.emit('before-quit', {});
+  app.emit('will-quit');
+  assert.equal(main.overlay, null);
+  assert.equal(powerSaveBlocker.active.size, 0);
+  assert.equal(main.progress, -1);
+  assert.equal(readJson(sessionFile).active, false);
+  assert.equal(readJson(sessionFile).endReason, 'quit');
+}

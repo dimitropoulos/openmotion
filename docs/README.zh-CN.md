@@ -2,6 +2,10 @@
 
 <p align="center"><strong>Claude Motion 与 CapCut 的开源替代方案</strong></p>
 
+> [!TIP]
+> **☁️ 免装 Node.js / FFmpeg、免配 API Key — 直接在浏览器使用 [OpenMotion 云端版](https://open-design.ai/studio/motion?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=openmotion_top_zh)。**
+> 上传参考视频一键复刻可编辑动效，套用品牌规范快速导出成片 MP4。**[立即在线制作 →](https://open-design.ai/studio/motion?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=openmotion_top_zh)**
+
 <p align="center">
   <picture>
     <source type="image/webp" srcset="readme/capcut-claude-motion-cover.zh-CN.webp">
@@ -21,7 +25,7 @@
   <a href="https://open-design.ai/zh/motion/"><img src="readme/badges/website.zh-CN.svg" alt="OpenMotion 官网" /></a>
   <a href="https://go.open-design.ai/?utm_source=github&amp;utm_medium=referral&amp;utm_campaign=openmotion&amp;utm_content=readme_zh"><img src="readme/badges/opendesign-go.svg" alt="OpenDesign Go 模型订阅" /></a>
   <a href="https://discord.com/invite/M7NnHS9gNa"><img src="readme/badges/discord.svg" alt="加入 OpenMotion Discord 社区" /></a>
-  <a href="https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=b6cs46dc-acb2-48ed-941d-c45642ead841"><img src="readme/badges/feishu.zh-CN.svg" alt="加入 OpenMotion 飞书群" /></a>
+  <a href="https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=693u7bdb-f9f2-42b3-8622-03c0ce94e9c2"><img src="readme/badges/feishu.zh-CN.svg" alt="加入 OpenMotion 飞书群" /></a>
   <a href="https://x.com/OpenDesignHQ"><img src="readme/badges/x-opendesignhq.svg" alt="OpenDesign 官方 X 账号 @OpenDesignHQ" /></a>
   <a href="https://x.com/OpenDesignDevs"><img src="readme/badges/x-opendesigndevs.svg" alt="OpenDesign 开发者 X 账号 @OpenDesignDevs" /></a>
   <a href="https://www.youtube.com/channel/UChtshixMhvtgBWzoD9R_Qfg"><img src="readme/badges/youtube.svg" alt="OpenDesign 的 YouTube 频道" /></a>
@@ -48,9 +52,9 @@ OpenMotion 是一个**由 AI Agent 驱动的全栈视频创作工作台**，也�
 
 ### ☁️ 立即在线使用 OpenDesign 云端版（推荐）
 
-无需在本地安装 Node.js、FFmpeg 或配置 API Key，直接打开 **[OpenDesign 云端版](https://apps.open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=openmotion&utm_content=readme_zh)**，在浏览器里一站式体验 **Super Agent**（Motion 动效、游戏、设计、图片、视频与音频创作）。
+无需在本地安装 Node.js、FFmpeg 或配置 API Key，直接打开 **[OpenDesign 云端版](https://open-design.ai/studio/motion?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=openmotion_cloud_zh)**，在浏览器里一站式体验 **Super Agent**（Motion 动效、游戏、设计、图片、视频与音频创作）。
 
-**[立即打开 OpenDesign 云端版 →](https://apps.open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=openmotion&utm_content=readme_zh)**
+**[立即打开 OpenDesign 云端版 →](https://open-design.ai/studio/motion?utm_source=github&utm_medium=referral&utm_campaign=repo_to_cloud&utm_content=openmotion_cloud_zh)**
 
 ---
 
@@ -754,7 +758,7 @@ BYOA 连接已有 Agent 客户端；素材工作区支持直接用模型生成�
 
 本仓库已从 `nexu-io/html-anything` 更名为 [`nexu-io/openmotion`](https://github.com/nexu-io/openmotion)。
 
-[OpenMotion 官网](https://open-design.ai/zh/motion/) · [OpenDesign Go](https://go.open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=openmotion&utm_content=readme_zh) · [Discord](https://discord.com/invite/M7NnHS9gNa) · [飞书群](https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=b6cs46dc-acb2-48ed-941d-c45642ead841) · [X @OpenDesignDevs](https://x.com/OpenDesignDevs) · [X @OpenDesignHQ](https://x.com/OpenDesignHQ) · [YouTube](https://www.youtube.com/channel/UChtshixMhvtgBWzoD9R_Qfg)
+[OpenMotion 官网](https://open-design.ai/zh/motion/) · [OpenDesign Go](https://go.open-design.ai/?utm_source=github&utm_medium=referral&utm_campaign=openmotion&utm_content=readme_zh) · [Discord](https://discord.com/invite/M7NnHS9gNa) · [飞书群](https://applink.feishu.cn/client/chat/chatter/add_by_link?link_token=693u7bdb-f9f2-42b3-8622-03c0ce94e9c2) · [X @OpenDesignDevs](https://x.com/OpenDesignDevs) · [X @OpenDesignHQ](https://x.com/OpenDesignHQ) · [YouTube](https://www.youtube.com/channel/UChtshixMhvtgBWzoD9R_Qfg)
 
 [**在 GitHub 上给 OpenMotion 点个 Star**](https://github.com/nexu-io/openmotion)
 

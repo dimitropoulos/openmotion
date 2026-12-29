@@ -1,4 +1,45 @@
 {
+  "stableCapabilities": [
+    {
+      "name": "window",
+      "version": "1.0.0",
+      "status": "available",
+      "methods": [
+        "getChromeState",
+        "setTheme",
+        "minimize",
+        "toggleMaximize",
+        "close",
+        "openExternal",
+        "rendererReady"
+      ],
+      "events": [
+        "chromeState",
+        "menuAction",
+        "themeChanged",
+        "focus",
+        "visibility",
+        "resizing",
+        "deepLink"
+      ]
+    },
+    {
+      "name": "account",
+      "version": "1.0.0",
+      "status": "available",
+      "methods": [
+        "startBrowserLogin",
+        "cancelLogin",
+        "getLoginState",
+        "openBillingPortal",
+        "openInWindowLogin",
+        "refresh"
+      ],
+      "events": [
+        "state"
+      ]
+    }
+  ],
   "capabilities": [
     {
       "name": "window",
@@ -180,7 +221,7 @@
     "updater": {
       "getState": {
         "status": "idle",
-        "currentVersion": "0.2.1"
+        "currentVersion": "0.2.2"
       }
     },
     "signedConfig": {
@@ -275,7 +316,7 @@
       "event": "state",
       "payload": {
         "status": "checking",
-        "currentVersion": "0.2.1",
+        "currentVersion": "0.2.2",
         "checkedAt": "2025-01-01T00:00:00.000Z"
       }
     },

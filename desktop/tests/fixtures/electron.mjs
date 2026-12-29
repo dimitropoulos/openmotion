@@ -30,7 +30,10 @@ export const ipcMain = Object.assign(new EventEmitter(), {
 export const renderer = new EventEmitter();
 export const nativeTheme = new EventEmitter();
 export const net = { fetch: offline };
-export const session = { defaultSession: Object.assign(new EventEmitter(), { fetch: offline, preconnect: noop }) };
+export const session = { defaultSession: Object.assign(new EventEmitter(), {
+  fetch: offline, preconnect: noop, webRequest: { onCompleted: noop },
+  setPermissionCheckHandler: noop, setPermissionRequestHandler: noop,
+}) };
 export const Menu = {
   buildFromTemplate: template => template,
   setApplicationMenu(template) { this.template = template; },
@@ -44,6 +47,7 @@ export const powerSaveBlocker = {
   stop(id) { this.active.delete(id); },
 };
 export let main;
+export const initialNavigation = Promise.withResolvers();
 export class BrowserWindow extends EventEmitter {
   constructor(options) {
     super();
@@ -66,7 +70,12 @@ export class BrowserWindow extends EventEmitter {
   }
   show = noop;
   focus = noop;
-  async loadURL(url) { this.webContents.mainFrame.url = url; }
+  async loadURL(url) {
+    this.webContents.mainFrame.url = url;
+    this.webContents.emit('did-navigate', {}, url);
+    initialNavigation.resolve();
+  }
+  getContentSize() { return [1280, 800]; }
   getNormalBounds() { return { x: 0, y: 0, width: 1280, height: 800 }; }
   isDestroyed() { return false; }
   isMaximized() { return false; }
