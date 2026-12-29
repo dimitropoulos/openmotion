@@ -307,12 +307,14 @@ function resolveSafeUpgradeTargetPath(
       if (allowed) {
         pathname = parsed.pathname;
         for (const [key, value] of parsed.searchParams.entries()) {
-          const limit = key === 'billing' ? 64 : maxAttributionLength(key);
-          if (
-            (UPGRADE_ATTRIBUTION_QUERY_KEYS as readonly string[]).includes(key) &&
-            sanitizeOptionalShortString(value, limit)
-          ) {
-            merged.set(key, value.trim());
+          if (!(UPGRADE_ATTRIBUTION_QUERY_KEYS as readonly string[]).includes(key)) {
+            continue;
+          }
+          const sanitized = REFERRAL_QUERY_KEY_SET.has(key)
+            ? sanitizeReferralParam(key as ReferralQueryKey, value)
+            : sanitizeOptionalShortString(value, key === 'billing' ? 64 : maxAttributionLength(key));
+          if (sanitized) {
+            merged.set(key, sanitized);
           }
         }
       }

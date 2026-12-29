@@ -327,6 +327,26 @@ describe('cloud-web 21-param attribution contract (od-site-attribution)', () => 
     assert.equal(nestedLoc.searchParams.get('utm_source'), 'youtube');
     assert.equal(nestedLoc.searchParams.get('utm_medium'), 'creator');
     assert.equal(nestedLoc.searchParams.get('ref'), refCode);
+
+    // Upgrade-handoff forwards valid referral params and drops malformed referral values inside targetPath
+    const invalidTarget = encodeURIComponent('/pricing?channel=injected&ref=bad%20space&utm_source=youtube');
+    const handoffRes = await app.request(
+      `https://apps.open-design.ai/auth/upgrade-handoff?targetPath=${invalidTarget}&ref=${refCode}&channel=social`,
+    );
+    assert.equal(handoffRes.status, 302);
+    const handoffLoc = new URL(handoffRes.headers.get('location') ?? '');
+    assert.equal(handoffLoc.searchParams.get('utm_source'), 'youtube');
+    assert.equal(handoffLoc.searchParams.get('ref'), refCode);
+    assert.equal(handoffLoc.searchParams.get('channel'), 'social');
+
+    const badOnlyTarget = encodeURIComponent('/pricing?channel=injected&ref=bad%3Cscript%3E');
+    const badHandoffRes = await app.request(
+      `https://apps.open-design.ai/auth/upgrade-handoff?targetPath=${badOnlyTarget}`,
+    );
+    assert.equal(badHandoffRes.status, 302);
+    const badHandoffLoc = new URL(badHandoffRes.headers.get('location') ?? '');
+    assert.equal(badHandoffLoc.searchParams.get('ref'), null);
+    assert.equal(badHandoffLoc.searchParams.get('channel'), null);
   });
 
   it('POST /motion-api/tracking only honors x-forwarded-host when TRUST_PROXY_HOPS > 0', async () => {

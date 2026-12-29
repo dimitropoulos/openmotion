@@ -276,4 +276,102 @@ describe('webAttribution (apps.open-design.ai 21-param first-touch capture)', ()
       }
     }
   });
+
+  it('seeds missing od_registration_utm and od_creator_attr cookies from unexpired durable attribution for returning visitors while preserving remaining expiry', () => {
+    const originalLocation = window.location;
+    const originalCookieDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+    const writtenCookies: string[] = [];
+    let cookieStore = '';
+    const remainingDays = 5;
+    const originalExpiresAt = Date.now() + remainingDays * 24 * 60 * 60 * 1000;
+    window.localStorage.setItem(
+      WEB_ATTRIBUTION_PERSIST_KEY,
+      JSON.stringify({
+        expiresAt: originalExpiresAt,
+        data: {
+          utm_source: 'youtube',
+          utm_medium: 'creator',
+          utm_campaign: 'test',
+          utm_content: 'test11',
+          landing_path: '/agent',
+        },
+      }),
+    );
+
+    const mockUrl = new URL('https://apps.open-design.ai/studio/demo');
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        href: mockUrl.href,
+        origin: mockUrl.origin,
+        protocol: mockUrl.protocol,
+        hostname: mockUrl.hostname,
+        pathname: mockUrl.pathname,
+        search: '',
+        hash: '',
+      },
+    });
+    Object.defineProperty(document, 'cookie', {
+      configurable: true,
+      get: () => cookieStore,
+      set: (value: string) => {
+        writtenCookies.push(value);
+        const pair = value.split(';')[0] ?? '';
+        cookieStore = cookieStore ? `${cookieStore}; ${pair}` : pair;
+      },
+    });
+    try {
+      const captured = captureWebAttributionFromWindow();
+      expect(captured.utm_source).toBe('youtube');
+
+      const regWrite = writtenCookies.find(entry => entry.startsWith(`${REGISTRATION_PROMOTION_COOKIE_NAME}=`));
+      const creatorWrite = writtenCookies.find(entry => entry.startsWith(`${CREATOR_ATTR_COOKIE_NAME}=`));
+      expect(regWrite).toBeDefined();
+      expect(creatorWrite).toBeDefined();
+      const maxAgeMatch = /Max-Age=(\d+)/.exec(regWrite ?? '');
+      expect(maxAgeMatch).not.toBeNull();
+      const maxAgeSec = Number(maxAgeMatch![1]);
+      expect(maxAgeSec).toBeGreaterThan(4 * 24 * 60 * 60);
+      expect(maxAgeSec).toBeLessThanOrEqual(remainingDays * 24 * 60 * 60);
+      expect(readCookieJson(CREATOR_ATTR_COOKIE_NAME)).toMatchObject({
+        creatorSource: 'youtube',
+        creatorLink:
+          'https://apps.open-design.ai/agent?utm_source=youtube&utm_medium=creator&utm_campaign=test&utm_content=test11',
+      });
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation,
+      });
+      if (originalCookieDesc) {
+        Object.defineProperty(document, 'cookie', originalCookieDesc);
+      } else {
+        delete (document as unknown as { cookie?: string }).cookie;
+      }
+    }
+  });
+
+  it('replaces stale shareId and channel when a subsequent referral link changes ref', () => {
+    window.history.replaceState({}, '', '/agent?ref=alice_ref&shareId=alice-share&channel=social');
+    captureWebAttributionFromWindow();
+    expect(getWebReferralParams()).toEqual({
+      ref: 'alice_ref',
+      shareId: 'alice-share',
+      channel: 'social',
+    });
+
+    // Opening a second referral link with only ref=bob_ref clears Alice's stale shareId/channel
+    window.history.replaceState({}, '', '/agent?ref=bob_ref');
+    captureWebAttributionFromWindow();
+    expect(getWebReferralParams()).toEqual({
+      ref: 'bob_ref',
+    });
+
+    // Clean SPA navigation retains Bob's coherent record without reviving Alice's metadata
+    window.history.replaceState({}, '', '/explore');
+    const loginUrl = new URL(buildLoginUrl('/explore'), 'https://apps.open-design.ai');
+    expect(loginUrl.searchParams.get('ref')).toBe('bob_ref');
+    expect(loginUrl.searchParams.get('shareId')).toBeNull();
+    expect(loginUrl.searchParams.get('channel')).toBeNull();
+  });
 });

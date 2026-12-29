@@ -146,8 +146,9 @@ function writeFirstTouchRegistrationPromotionCookie(attr: BrowserAttribution, ma
 
 /**
  * Writes the first-touch `od_creator_attr` cookie consumed by AMR (`creator_acquisition`)
- * on `.open-design.ai` when a creator link (`utm_source=creator_*` or `utm_medium=creator`) lands over HTTPS.
- * Matches `@vela/shared`'s `creatorAttributionFromUrl` normalization and 480-char link cap.
+ * on `.open-design.ai` when a valid `utm_source` is present with either `utm_source=creator_*`
+ * or `utm_medium=creator` over HTTPS. Matches `@vela/shared`'s `creatorAttributionFromUrl`
+ * normalization and 480-char link cap.
  */
 function writeFirstTouchCreatorAttrCookie(
   attr: BrowserAttribution,
@@ -225,19 +226,26 @@ function persistReferralParams(
   const fromCurrent = currentSearch !== undefined
     ? extractReferralParamsFromSearchParams(new URLSearchParams(currentSearch))
     : extractReferralParamsFromSearchParams(new URLSearchParams(window.location.search));
-  const merged: ReferralQueryParams = {
-    ...fromSession,
-    ...fromInitial,
-    ...fromCurrent,
-  };
-  if (Object.keys(merged).length > 0) {
+  // Treat each newly arriving `ref` link as a coherent referral record so optional
+  // metadata (`shareId`, `channel`) from a previous inviter's link is never carried over.
+  const incoming = fromCurrent.ref
+    ? fromCurrent
+    : fromInitial.ref
+      ? fromInitial
+      : null;
+  const nextRecord: ReferralQueryParams = incoming
+    ? incoming
+    : fromSession.ref
+      ? fromSession
+      : { ...fromSession, ...fromInitial, ...fromCurrent };
+  if (incoming || Object.keys(nextRecord).length > 0) {
     try {
-      window.sessionStorage?.setItem(WEB_REFERRAL_SESSION_KEY, JSON.stringify(merged));
+      window.sessionStorage?.setItem(WEB_REFERRAL_SESSION_KEY, JSON.stringify(nextRecord));
     } catch {
       // Ignore storage quota or private-browsing failures.
     }
   }
-  return merged;
+  return nextRecord;
 }
 
 function readLocalDurableRecord(ownHost?: string): { data: BrowserAttribution; expiresAt: number | null } {
@@ -337,6 +345,7 @@ export function captureWebAttributionFromWindow(searchOverride?: string): Browse
       // Ignore storage quota or private-browsing failures.
     }
     const now = Date.now();
+    let cookieMaxAgeSec = ATTRIBUTION_TTL_SEC;
     if (hasNewSignal) {
       const nextExpiresAt = now + ATTRIBUTION_TTL_MS;
       try {
@@ -348,8 +357,6 @@ export function captureWebAttributionFromWindow(searchOverride?: string): Browse
         // Ignore storage failures.
       }
       writeFirstTouchOdAttrCookie(merged, ATTRIBUTION_TTL_SEC);
-      writeFirstTouchRegistrationPromotionCookie(merged, ATTRIBUTION_TTL_SEC);
-      writeFirstTouchCreatorAttrCookie(merged, ATTRIBUTION_TTL_SEC, currentPath);
     } else if (durableRecord.expiresAt === null && hasExternalAttribution(merged)) {
       // Seed durable storage once (e.g. inherited from od_attr cookie) without rolling forward on subsequent reads.
       const nextExpiresAt = now + ATTRIBUTION_TTL_MS;
@@ -362,9 +369,14 @@ export function captureWebAttributionFromWindow(searchOverride?: string): Browse
         // Ignore storage failures.
       }
       writeFirstTouchOdAttrCookie(merged, ATTRIBUTION_TTL_SEC);
-      writeFirstTouchRegistrationPromotionCookie(merged, ATTRIBUTION_TTL_SEC);
-      writeFirstTouchCreatorAttrCookie(merged, ATTRIBUTION_TTL_SEC, currentPath);
+    } else if (durableRecord.expiresAt !== null) {
+      cookieMaxAgeSec = Math.max(1, Math.floor((durableRecord.expiresAt - now) / 1000));
     }
+    // Always seed missing root-domain AMR cookies from qualifying unexpired attribution
+    // (including returning visitors whose durable record pre-dates this rollout); each writer
+    // is write-once and preserves the remaining attribution window.
+    writeFirstTouchRegistrationPromotionCookie(merged, cookieMaxAgeSec);
+    writeFirstTouchCreatorAttrCookie(merged, cookieMaxAgeSec, merged.landing_path ?? currentPath);
   }
 
   return merged;

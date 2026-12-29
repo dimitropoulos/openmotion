@@ -59,6 +59,7 @@ export type ReferralQueryKey = (typeof REFERRAL_QUERY_KEYS)[number];
 export type ReferralQueryParams = Partial<Record<ReferralQueryKey, string>>;
 
 const REFERRAL_CHANNELS = new Set(['copy', 'social', 'qr', 'unknown']);
+const REFERRAL_CODE_RE = /^[A-Za-z0-9_.-]{1,128}$/;
 const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
 const HOSTNAME_RE = /^[a-z0-9](?:[a-z0-9.-]{0,148}[a-z0-9])?$/;
 
@@ -136,8 +137,7 @@ export function sanitizeReferralParam(key: ReferralQueryKey, raw: unknown): stri
   if (key === 'channel') {
     return REFERRAL_CHANNELS.has(trimmed) ? trimmed : undefined;
   }
-  if (trimmed.length > 128 || /\s/.test(trimmed)) return undefined;
-  return trimmed;
+  return REFERRAL_CODE_RE.test(trimmed) ? trimmed : undefined;
 }
 
 export function extractReferralParamsFromSearchParams(params: URLSearchParams): ReferralQueryParams {
