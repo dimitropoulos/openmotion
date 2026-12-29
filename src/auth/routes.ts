@@ -65,13 +65,17 @@ import { InMemoryAuthCache, assertSafeReturnTo, randomBase64Url, sha256Hex, timi
 import {
   ATTRIBUTION_KEYS,
   OD_ATTRIBUTION_KEYS,
+  REFERRAL_QUERY_KEYS,
   extractAttributionFromSearchParams,
+  extractReferralParamsFromSearchParams,
   maxAttributionLength,
   parseOdAttrCookieValue,
   resolveEffectiveAttributionSource,
   sanitizeAttributionValue,
   sanitizeLandingPath,
+  sanitizeReferralParam,
   sanitizeReferringDomain,
+  type ReferralQueryKey,
 } from '../../tracking/attribution.ts';
 
 const OAUTH_CONSENT_TTL_SEC = 600;
@@ -88,7 +92,9 @@ const UPGRADE_ATTRIBUTION_QUERY_KEYS = [
   'billing',
   ...OD_ATTRIBUTION_KEYS,
   ...ATTRIBUTION_KEYS,
+  ...REFERRAL_QUERY_KEYS,
 ] as const;
+const REFERRAL_QUERY_KEY_SET: ReadonlySet<string> = new Set<string>(REFERRAL_QUERY_KEYS);
 
 const ONETAP_ATTR_FIELD_MAP: ReadonlyArray<readonly [keyof AmrOneTapAttribution, string]> = [
   ['utmSource', 'utm_source'],
@@ -201,8 +207,12 @@ function extractUpgradeAttributionParams(reqUrl: string, cookieHeader?: string |
     const parsed = new URL(reqUrl);
     ownHost = parsed.hostname;
     for (const key of UPGRADE_ATTRIBUTION_QUERY_KEYS) {
-      const limit = key === 'billing' ? 64 : maxAttributionLength(key);
-      const value = sanitizeOptionalShortString(parsed.searchParams.get(key), limit);
+      const value = REFERRAL_QUERY_KEY_SET.has(key)
+        ? sanitizeReferralParam(key as ReferralQueryKey, parsed.searchParams.get(key))
+        : sanitizeOptionalShortString(
+            parsed.searchParams.get(key),
+            key === 'billing' ? 64 : maxAttributionLength(key),
+          );
       if (value) params.set(key, value);
     }
   } catch {
@@ -229,13 +239,27 @@ function extractLoginAttributionForOidc(
   try {
     const parsed = new URL(reqUrl);
     ownHost = parsed.hostname;
-    const urlAttr = extractAttributionFromSearchParams(parsed.searchParams);
-    for (const [k, v] of Object.entries(urlAttr)) {
-      if (v) out[k] = v;
-    }
-    for (const key of OD_ATTRIBUTION_KEYS) {
-      const val = sanitizeAttributionValue(key, parsed.searchParams.get(key));
-      if (val) out[key] = val;
+    const collectFromSearchParams = (sp: URLSearchParams) => {
+      const urlAttr = extractAttributionFromSearchParams(sp);
+      for (const [k, v] of Object.entries(urlAttr)) {
+        if (v && !out[k]) out[k] = v;
+      }
+      for (const key of OD_ATTRIBUTION_KEYS) {
+        const val = sanitizeAttributionValue(key, sp.get(key));
+        if (val && !out[key]) out[key] = val;
+      }
+      const refParams = extractReferralParamsFromSearchParams(sp);
+      for (const [k, v] of Object.entries(refParams)) {
+        if (v && !out[k]) out[k] = v;
+      }
+    };
+    collectFromSearchParams(parsed.searchParams);
+    // Recover UTM/referral params carried inside a relative returnTo path (e.g. /agent?utm_source=...&ref=...)
+    // when the caller navigated to /auth/login without duplicating query params at top level.
+    const rawReturnTo = parsed.searchParams.get('returnTo');
+    if (rawReturnTo && rawReturnTo.startsWith('/') && !rawReturnTo.startsWith('//')) {
+      const returnToUrl = new URL(rawReturnTo, parsed.origin);
+      collectFromSearchParams(returnToUrl.searchParams);
     }
   } catch {
     // Ignore unparseable request URL.

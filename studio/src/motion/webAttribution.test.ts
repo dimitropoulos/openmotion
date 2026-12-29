@@ -1,24 +1,39 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  CREATOR_ATTR_COOKIE_NAME,
   OD_ATTR_COOKIE_NAME,
+  REGISTRATION_PROMOTION_COOKIE_NAME,
   WEB_ATTRIBUTION_PERSIST_KEY,
   WEB_ATTRIBUTION_SESSION_KEY,
+  WEB_REFERRAL_SESSION_KEY,
   appendWebAttributionParams,
   captureWebAttributionFromWindow,
   getWebAttribution,
+  getWebReferralParams,
   resetWebAttributionForTests,
 } from './webAttribution';
 import { buildLoginUrl } from './AccountSettings';
 
-function clearOdAttrCookie() {
-  document.cookie = `${OD_ATTR_COOKIE_NAME}=; Path=/; Max-Age=0`;
+function clearAttributionCookies() {
+  for (const name of [OD_ATTR_COOKIE_NAME, REGISTRATION_PROMOTION_COOKIE_NAME, CREATOR_ATTR_COOKIE_NAME]) {
+    document.cookie = `${name}=; Path=/; Max-Age=0`;
+  }
+}
+
+function readCookieJson(name: string): Record<string, unknown> | null {
+  const part = document.cookie
+    .split(';')
+    .map(item => item.trim())
+    .find(item => item.startsWith(`${name}=`));
+  if (!part) return null;
+  return JSON.parse(decodeURIComponent(part.slice(name.length + 1))) as Record<string, unknown>;
 }
 
 describe('webAttribution (apps.open-design.ai 21-param first-touch capture)', () => {
   beforeEach(() => {
     resetWebAttributionForTests();
-    clearOdAttrCookie();
+    clearAttributionCookies();
     window.history.replaceState({}, '', '/explore');
   });
 
@@ -154,11 +169,110 @@ describe('webAttribution (apps.open-design.ai 21-param first-touch capture)', ()
       const loginUrl = new URL(buildLoginUrl('/explore'), 'https://apps.open-design.ai');
       expect(loginUrl.searchParams.get('utm_source')).toBeNull();
       expect(loginUrl.searchParams.get('gclid')).toBeNull();
+      expect(document.cookie).not.toContain(`${REGISTRATION_PROMOTION_COOKIE_NAME}=`);
+      expect(document.cookie).not.toContain(`${CREATOR_ATTR_COOKIE_NAME}=`);
+      expect(window.sessionStorage.getItem(WEB_REFERRAL_SESSION_KEY)).toBeNull();
     } finally {
       if (originalDnt) {
         Object.defineProperty(navigator, 'doNotTrack', originalDnt);
       } else {
         Object.defineProperty(navigator, 'doNotTrack', { value: null, configurable: true });
+      }
+    }
+  });
+
+  it('writes first-touch od_registration_utm cookie and preserves referral ref across SPA navigation into buildLoginUrl', () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/agent?utm_source=youtube&utm_medium=creator&utm_campaign=test&utm_content=test11&ref=0f7f422d29904df3a1765acb0bb4cfba',
+    );
+
+    captureWebAttributionFromWindow();
+    const regCookie = readCookieJson(REGISTRATION_PROMOTION_COOKIE_NAME);
+    expect(regCookie).toEqual({
+      utmSource: 'youtube',
+      utmMedium: 'creator',
+      utmCampaign: 'test',
+      utmContent: 'test11',
+    });
+    expect(getWebReferralParams()).toEqual({
+      ref: '0f7f422d29904df3a1765acb0bb4cfba',
+    });
+
+    // Subsequent visit with different UTM must NOT overwrite first-touch od_registration_utm
+    window.history.replaceState({}, '', '/agent?utm_source=other&utm_campaign=other_camp');
+    captureWebAttributionFromWindow();
+    expect(readCookieJson(REGISTRATION_PROMOTION_COOKIE_NAME)).toEqual({
+      utmSource: 'youtube',
+      utmMedium: 'creator',
+      utmCampaign: 'test',
+      utmContent: 'test11',
+    });
+
+    // SPA navigation to clean URL preserves ref and forwards it on buildLoginUrl
+    window.history.replaceState({}, '', '/studio/demo');
+    const loginUrl = new URL(buildLoginUrl('/studio/demo'), 'https://apps.open-design.ai');
+    expect(loginUrl.searchParams.get('ref')).toBe('0f7f422d29904df3a1765acb0bb4cfba');
+  });
+
+  it('writes first-touch od_creator_attr and od_registration_utm cookies with .open-design.ai root domain on https://apps.open-design.ai creator landings', () => {
+    const originalLocation = window.location;
+    const originalCookieDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+    const writtenCookies: string[] = [];
+    let cookieStore = '';
+    const mockUrl = new URL(
+      'https://apps.open-design.ai/agent?utm_source=youtube&utm_medium=creator&utm_campaign=test&utm_content=test11&ref=0f7f422d',
+    );
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        href: mockUrl.href,
+        origin: mockUrl.origin,
+        protocol: mockUrl.protocol,
+        hostname: mockUrl.hostname,
+        pathname: mockUrl.pathname,
+        search: mockUrl.search,
+        hash: '',
+      },
+    });
+    Object.defineProperty(document, 'cookie', {
+      configurable: true,
+      get: () => cookieStore,
+      set: (value: string) => {
+        writtenCookies.push(value);
+        const pair = value.split(';')[0] ?? '';
+        cookieStore = cookieStore ? `${cookieStore}; ${pair}` : pair;
+      },
+    });
+    try {
+      captureWebAttributionFromWindow();
+      const creatorWrite = writtenCookies.find(entry => entry.startsWith(`${CREATOR_ATTR_COOKIE_NAME}=`));
+      const regWrite = writtenCookies.find(entry => entry.startsWith(`${REGISTRATION_PROMOTION_COOKIE_NAME}=`));
+      expect(creatorWrite).toBeDefined();
+      expect(creatorWrite).toContain('Domain=.open-design.ai');
+      expect(creatorWrite).toContain('Secure');
+      expect(regWrite).toBeDefined();
+      expect(regWrite).toContain('Domain=.open-design.ai');
+      expect(regWrite).toContain('Secure');
+
+      const creatorCookie = readCookieJson(CREATOR_ATTR_COOKIE_NAME);
+      expect(creatorCookie).toMatchObject({
+        creatorSource: 'youtube',
+        creatorLink:
+          'https://apps.open-design.ai/agent?utm_source=youtube&utm_medium=creator&utm_campaign=test&utm_content=test11',
+      });
+      expect(typeof creatorCookie?.creatorTouchedAt).toBe('string');
+      expect(Number.isFinite(Date.parse(String(creatorCookie?.creatorTouchedAt)))).toBe(true);
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation,
+      });
+      if (originalCookieDesc) {
+        Object.defineProperty(document, 'cookie', originalCookieDesc);
+      } else {
+        delete (document as unknown as { cookie?: string }).cookie;
       }
     }
   });

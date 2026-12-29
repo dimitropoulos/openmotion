@@ -2,13 +2,18 @@ import type { WebLoginStage } from '../../tracking/tool-fields.ts';
 import {
   ATTRIBUTION_KEYS,
   OD_ATTRIBUTION_KEYS,
+  REFERRAL_QUERY_KEYS,
   sanitizeAttributionValue,
+  sanitizeReferralParam,
+  type ReferralQueryKey,
 } from '../../tracking/attribution.ts';
 
 const OIDC_FORWARDABLE_ATTRIBUTION_KEYS: readonly string[] = [
   ...ATTRIBUTION_KEYS,
   ...OD_ATTRIBUTION_KEYS,
+  ...REFERRAL_QUERY_KEYS,
 ];
+const REFERRAL_QUERY_KEY_SET: ReadonlySet<string> = new Set<string>(REFERRAL_QUERY_KEYS);
 import {
   createRemoteJWKSet,
   decodeProtectedHeader,
@@ -325,7 +330,9 @@ export class OidcService {
     if (options.attribution) {
       for (const key of OIDC_FORWARDABLE_ATTRIBUTION_KEYS) {
         if (authUrl.searchParams.has(key)) continue;
-        const val = sanitizeAttributionValue(key, options.attribution[key]);
+        const val = REFERRAL_QUERY_KEY_SET.has(key)
+          ? sanitizeReferralParam(key as ReferralQueryKey, options.attribution[key])
+          : sanitizeAttributionValue(key, options.attribution[key]);
         if (val) authUrl.searchParams.set(key, val);
       }
     }

@@ -54,6 +54,11 @@ export const OD_ATTRIBUTION_KEYS = [
 
 export type OdAttributionKey = (typeof OD_ATTRIBUTION_KEYS)[number];
 
+export const REFERRAL_QUERY_KEYS = ['ref', 'shareId', 'channel'] as const;
+export type ReferralQueryKey = (typeof REFERRAL_QUERY_KEYS)[number];
+export type ReferralQueryParams = Partial<Record<ReferralQueryKey, string>>;
+
+const REFERRAL_CHANNELS = new Set(['copy', 'social', 'qr', 'unknown']);
 const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
 const HOSTNAME_RE = /^[a-z0-9](?:[a-z0-9.-]{0,148}[a-z0-9])?$/;
 
@@ -122,6 +127,26 @@ export function sanitizeLandingPath(raw: unknown): string | undefined {
   const pathOnly = trimmed.split(/[?#]/)[0] ?? '';
   if (!pathOnly.startsWith('/') || pathOnly.length > 150) return undefined;
   return pathOnly;
+}
+
+export function sanitizeReferralParam(key: ReferralQueryKey, raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const trimmed = raw.trim();
+  if (!trimmed || CONTROL_CHAR_RE.test(trimmed)) return undefined;
+  if (key === 'channel') {
+    return REFERRAL_CHANNELS.has(trimmed) ? trimmed : undefined;
+  }
+  if (trimmed.length > 128 || /\s/.test(trimmed)) return undefined;
+  return trimmed;
+}
+
+export function extractReferralParamsFromSearchParams(params: URLSearchParams): ReferralQueryParams {
+  const out: ReferralQueryParams = {};
+  for (const key of REFERRAL_QUERY_KEYS) {
+    const val = sanitizeReferralParam(key, params.get(key));
+    if (val) out[key] = val;
+  }
+  return out;
 }
 
 export function extractAttributionFromSearchParams(params: URLSearchParams): AttributionMap {

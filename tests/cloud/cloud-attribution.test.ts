@@ -301,6 +301,32 @@ describe('cloud-web 21-param attribution contract (od-site-attribution)', () => 
     assert.equal(silentRes.status, 302);
     const silentLoc = new URL(silentRes.headers.get('location') ?? '');
     assert.equal(silentLoc.searchParams.get('utm_source'), null);
+
+    // Referral ref + UTM params are forwarded onto OIDC authorizationUrl
+    const refCode = '0f7f422d29904df3a1765acb0bb4cfba';
+    const refRes = await app.request(
+      `https://apps.open-design.ai/auth/login?returnTo=%2Fagent&utm_source=youtube&utm_medium=creator&utm_campaign=test&utm_content=test11&ref=${refCode}`,
+    );
+    assert.equal(refRes.status, 302);
+    const refLoc = new URL(refRes.headers.get('location') ?? '');
+    assert.equal(refLoc.searchParams.get('utm_source'), 'youtube');
+    assert.equal(refLoc.searchParams.get('utm_medium'), 'creator');
+    assert.equal(refLoc.searchParams.get('utm_campaign'), 'test');
+    assert.equal(refLoc.searchParams.get('utm_content'), 'test11');
+    assert.equal(refLoc.searchParams.get('ref'), refCode);
+
+    // Referral ref + UTM carried inside relative returnTo are recovered when top-level query omits them
+    const nestedReturnTo = encodeURIComponent(
+      `/agent?utm_source=youtube&utm_medium=creator&utm_campaign=test&utm_content=test11&ref=${refCode}`,
+    );
+    const nestedRes = await app.request(
+      `https://apps.open-design.ai/auth/login?returnTo=${nestedReturnTo}`,
+    );
+    assert.equal(nestedRes.status, 302);
+    const nestedLoc = new URL(nestedRes.headers.get('location') ?? '');
+    assert.equal(nestedLoc.searchParams.get('utm_source'), 'youtube');
+    assert.equal(nestedLoc.searchParams.get('utm_medium'), 'creator');
+    assert.equal(nestedLoc.searchParams.get('ref'), refCode);
   });
 
   it('POST /motion-api/tracking only honors x-forwarded-host when TRUST_PROXY_HOPS > 0', async () => {
