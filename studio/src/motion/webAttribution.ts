@@ -375,8 +375,11 @@ export function captureWebAttributionFromWindow(searchOverride?: string): Browse
     // Always seed missing root-domain AMR cookies from qualifying unexpired attribution
     // (including returning visitors whose durable record pre-dates this rollout); each writer
     // is write-once and preserves the remaining attribution window.
+    const creatorLandingPath = hasNewSignal
+      ? (currentPath ?? merged.landing_path)
+      : (merged.landing_path ?? currentPath);
     writeFirstTouchRegistrationPromotionCookie(merged, cookieMaxAgeSec);
-    writeFirstTouchCreatorAttrCookie(merged, cookieMaxAgeSec, merged.landing_path ?? currentPath);
+    writeFirstTouchCreatorAttrCookie(merged, cookieMaxAgeSec, creatorLandingPath);
   }
 
   return merged;

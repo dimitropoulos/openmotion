@@ -374,4 +374,63 @@ describe('webAttribution (apps.open-design.ai 21-param first-touch capture)', ()
     expect(loginUrl.searchParams.get('shareId')).toBeNull();
     expect(loginUrl.searchParams.get('channel')).toBeNull();
   });
+
+  it('uses the current landing path for od_creator_attr when a returning visitor arrives on a new creator link', () => {
+    const originalLocation = window.location;
+    const originalCookieDesc = Object.getOwnPropertyDescriptor(Document.prototype, 'cookie');
+    let cookieStore = '';
+    window.localStorage.setItem(
+      WEB_ATTRIBUTION_PERSIST_KEY,
+      JSON.stringify({
+        expiresAt: Date.now() + 7 * 24 * 60 * 60 * 1000,
+        data: {
+          utm_source: 'google',
+          utm_medium: 'cpc',
+          landing_path: '/explore',
+        },
+      }),
+    );
+
+    const mockUrl = new URL(
+      'https://apps.open-design.ai/agent?utm_source=youtube&utm_medium=creator&utm_campaign=launch',
+    );
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: {
+        href: mockUrl.href,
+        origin: mockUrl.origin,
+        protocol: mockUrl.protocol,
+        hostname: mockUrl.hostname,
+        pathname: mockUrl.pathname,
+        search: mockUrl.search,
+        hash: '',
+      },
+    });
+    Object.defineProperty(document, 'cookie', {
+      configurable: true,
+      get: () => cookieStore,
+      set: (value: string) => {
+        const pair = value.split(';')[0] ?? '';
+        cookieStore = cookieStore ? `${cookieStore}; ${pair}` : pair;
+      },
+    });
+    try {
+      captureWebAttributionFromWindow();
+      expect(readCookieJson(CREATOR_ATTR_COOKIE_NAME)).toMatchObject({
+        creatorSource: 'youtube',
+        creatorLink:
+          'https://apps.open-design.ai/agent?utm_source=youtube&utm_medium=creator&utm_campaign=launch',
+      });
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: originalLocation,
+      });
+      if (originalCookieDesc) {
+        Object.defineProperty(document, 'cookie', originalCookieDesc);
+      } else {
+        delete (document as unknown as { cookie?: string }).cookie;
+      }
+    }
+  });
 });
