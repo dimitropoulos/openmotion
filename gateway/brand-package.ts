@@ -155,7 +155,6 @@ export async function packageBrandKit(
       schema: "openmotion.brand-kit@1",
       kind: "brand-kit",
       referenceScope: "style-only",
-      name: kit.name,
       source: capture.url,
       sourceKind: capture.sourceKind || 'website',
       catalogId: kit.catalogId,

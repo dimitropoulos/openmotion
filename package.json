@@ -45,7 +45,6 @@
     "design:test": "node --test packages/design-system/workbench/*.test.js",
     "build:inline": "node scripts/build-inline-ui.mjs",
     "typecheck:backend": "tsc -p tsconfig.backend.json",
-    "typecheck:cloud": "tsc -p tsconfig.cloud.json",
     "typecheck:template-cards": "tsc -p mcp-ui/tsconfig.json",
     "build:template-cards": "npm run typecheck:template-cards && node --experimental-strip-types scripts/build-template-cards.mjs",
     "design:metrics": "node scripts/ui-metrics.ts",

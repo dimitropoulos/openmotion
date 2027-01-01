@@ -17,9 +17,7 @@ export type TypedUpdateValues<TTable extends PgTable> = {
 };
 
 /**
- * Type-safe Drizzle insert payload helper that preserves exact column name and value checking
- * under both `strictNullChecks: true` (`tsconfig.cloud.json`) and `strictNullChecks: false`
- * (`tsconfig.backend.json`, where Drizzle's `OptionalKeyOnly` otherwise collapses default/nullable keys).
+ * Type-safe Drizzle insert payload helper that preserves exact column name and value checking.
  */
 export function asInsert<TTable extends PgTable>(
   _table: TTable,
@@ -29,8 +27,7 @@ export function asInsert<TTable extends PgTable>(
 }
 
 /**
- * Type-safe Drizzle update payload helper compatible with both `tsconfig.cloud.json`
- * and `tsconfig.backend.json`.
+ * Type-safe Drizzle update payload helper.
  */
 export function asUpdate<TTable extends PgTable>(
   _table: TTable,
