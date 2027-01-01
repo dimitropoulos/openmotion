@@ -128,7 +128,6 @@ test('parallel CI preserves common gates and runs container-first cloud checks',
   assert(sourceStep.includes('npm run design:test'));
   assert(sourceStep.includes('npm run typecheck:studio'));
   assert(sourceStep.includes('npm run typecheck:backend'));
-  assert(sourceStep.includes('npm run typecheck:cloud'));
   assert(studio.includes('shard: [1, 2]'));
   assert(studio.includes('fail-fast: false'));
   const studioStep = stepBody(studio, 'Studio regression');

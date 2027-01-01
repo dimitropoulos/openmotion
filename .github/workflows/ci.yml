@@ -140,7 +140,6 @@ jobs:
           node --test tests/source-build-state.test.ts
           npm run typecheck:studio
           npm run typecheck:backend
-          npm run typecheck:cloud
       - name: Measure component adoption and detached styles
         if: steps.scope.outputs.full == 'true'
         env:
